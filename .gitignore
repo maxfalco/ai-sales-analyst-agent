@@ -1,0 +1,10 @@
+# Secrets : ne jamais publier
+.env
+.streamlit/secrets.toml
+
+# Fichiers générés automatiquement
+__pycache__/
+*.pyc
+.venv/
+venv/
+data/novapro.db
