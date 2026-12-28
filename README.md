@@ -4,8 +4,8 @@
 
 *Version française plus bas.*
 
-<!-- DEMO (exercice 8) : remplace cette ligne par ton GIF de démonstration, par exemple :
-![Demo](docs/demo.gif) -->
+![Analyse business](docs/analyse-business.png)
+![Requêtes SQL affichées](docs/requetes-sql.png)
 
 ## Why this project
 
