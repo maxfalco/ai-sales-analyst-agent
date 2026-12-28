@@ -1,0 +1,13 @@
+# Secrets : ne jamais publier
+.env
+.streamlit/secrets.toml
+
+# Fichiers générés automatiquement
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Données : les bases sont recréées par les scripts
+data/*.db
+data/brut/
