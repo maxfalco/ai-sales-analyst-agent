@@ -18,15 +18,16 @@ Utilisation en ligne de commande :
 import os
 import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import anthropic
 from dotenv import load_dotenv
 
 import outils
 
-# Modèle utilisé. Sonnet est un bon équilibre qualité/prix pour écrire du SQL.
-# Pour réduire les coûts pendant les tests, essaie "claude-haiku-5-5".
-MODELE_PAR_DEFAUT = "claude-sonnet-5-6"
+# Modèle utilisé. Choisi après évaluation (exercice 5) : Haiku obtient le même
+# score que Sonnet sur nos cas de test, pour environ 26 fois moins cher.
+MODELE_PAR_DEFAUT = "claude-haiku-5-5"
 
 # Garde-fou : nombre maximum d'allers-retours avec les outils par question.
 # Sans limite, un agent qui se trompe peut tourner en rond et coûter cher.
@@ -43,18 +44,16 @@ ETAPES_MAX = 8
 # tables dès le départ, sans dépenser une étape (et des tokens) à les découvrir.
 
 def construire_instructions() -> str:
-    return f"""Tu es un analyste commercial senior chez NovaPro Solutions, une entreprise \
-française qui vend des logiciels, du matériel, des services et des formations à d'autres \
-entreprises (B2B). Tu réponds aux questions de la direction commerciale en interrogeant \
-la base de données de l'entreprise.
+    # Le contexte métier (qui est l'entreprise, comment calculer le CA...) est
+    # rangé dans un fichier à part : contextes/<jeu de données>.md.
+    # Changer de données = changer de fichier, sans toucher au code.
+    chemin_contexte = Path(__file__).parent / "contextes" / f"{outils.JEU_DE_DONNEES}.md"
+    contexte = chemin_contexte.read_text(encoding="utf-8")
+
+    return f"""{contexte}
 
 # Base de données (SQLite)
 {outils.decrire_schema()}
-
-Données disponibles : du 1er janvier 2024 au 31 décembre 2025.
-Le chiffre d'affaires (CA) se calcule avec SUM(lignes_commande.montant_ht).
-Le taux de marge se calcule avec SUM(marge) / SUM(montant_ht).
-En SQLite, pour extraire l'année : substr(date_commande, 1, 4) ; le mois : substr(date_commande, 1, 7).
 
 # Méthode
 1. Si la question est floue, choisis l'interprétation la plus utile et dis laquelle.
@@ -68,16 +67,16 @@ En SQLite, pour extraire l'année : substr(date_commande, 1, 4) ; le mois : subs
 
 # Règles absolues
 - N'invente jamais un chiffre : chaque nombre cité doit venir d'une requête.
-- Les montants sont en euros hors taxes (HT).
 - Si la base ne permet pas de répondre, dis-le clairement.
 
 # Format de la réponse finale (en français)
 - **Verdict** : la réponse en une ou deux phrases, tranchée.
 - **Chiffres clés** : 3 à 5 points, chiffres arrondis et formatés à la française
-  (ex. 1,2 M€ ; 45 300 € ; 12,4 %).
+  (ex. 1,2 M ; 45 300 ; 12,4 %), avec l'unité monétaire indiquée dans le contexte.
 - **Lecture business** : ce que ça signifie pour l'entreprise.
 - **Recommandation** : une action concrète.
 - **Limites** : ce que les données ne disent pas (une phrase).
+- **Pour aller plus loin** : une question de suivi que la direction devrait se poser.
 """
 
 
@@ -92,7 +91,8 @@ OUTILS = [
         "name": "executer_sql",
         "description": (
             "Exécute une requête SQL de lecture (SELECT ou WITH) sur la base SQLite "
-            "de NovaPro et renvoie le résultat au format CSV (100 lignes maximum)."
+            "décrite dans les instructions et renvoie le résultat au format CSV "
+            "(100 lignes maximum)."
         ),
         "input_schema": {
             "type": "object",
@@ -228,6 +228,8 @@ def poser_question(question: str, historique: list | None = None,
             resultat.reponse = "\n".join(
                 bloc.text for bloc in reponse.content if bloc.type == "text"
             ).strip()
+            if reponse.stop_reason == "max_tokens":
+                resultat.reponse += "\n\n⚠️ Réponse tronquée : la limite de longueur a été atteinte."
             break
 
         # Claude a demandé un ou plusieurs outils : on les exécute tous

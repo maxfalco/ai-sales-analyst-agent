@@ -14,19 +14,40 @@ import streamlit as st
 from dotenv import load_dotenv
 
 import agent
+import outils
 
 load_dotenv()
 
 st.set_page_config(page_title="Agent analyste commercial", page_icon="📊", layout="wide")
 
-QUESTIONS_EXEMPLES = [
-    "Comment a évolué le chiffre d'affaires entre 2024 et 2025 ?",
-    "Quelle région inquiète le plus la direction, et pourquoi ?",
-    "Quel commercial a le meilleur taux de marge, et lequel le pire ?",
-    "Quels grands comptes risquons-nous de perdre ?",
-    "Montre-moi la saisonnalité des ventes par mois.",
-    "Quels commerciaux ont atteint leurs objectifs en 2025 ?",
-]
+# Présentation et questions d'exemple, pour chaque jeu de données
+JEUX = {
+    "novapro": {
+        "description": "les ventes de **NovaPro Solutions** (entreprise B2B fictive, données 2024-2025)",
+        "exemples": [
+            "Comment a évolué le chiffre d'affaires entre 2024 et 2025 ?",
+            "Quelle région inquiète le plus la direction, et pourquoi ?",
+            "Quel commercial a le meilleur taux de marge, et lequel le pire ?",
+            "Quels grands comptes risquons-nous de perdre ?",
+            "Montre-moi la saisonnalité des ventes par mois.",
+            "Quels commerciaux ont atteint leurs objectifs en 2025 ?",
+        ],
+    },
+    "voitures": {
+        "description": ("**558 000 ventes de voitures d'occasion aux enchères** "
+                        "(États-Unis et Canada, fin 2014 - mi-2015)"),
+        "exemples": [
+            "Quelles marques se vendent le plus au-dessus de leur cote ?",
+            "Quels grands vendeurs bradent le plus leurs véhicules ?",
+            "Comment le kilométrage influence-t-il le prix de vente ?",
+            "Dans quels États les voitures se vendent-elles le plus cher ?",
+            "Les SUV se vendent-ils mieux que les berlines ?",
+            "La note d'état justifie-t-elle les écarts de prix ?",
+        ],
+    },
+}
+JEU = JEUX.get(outils.JEU_DE_DONNEES, {"description": "vos données", "exemples": []})
+QUESTIONS_EXEMPLES = JEU["exemples"]
 
 
 # ---------------------------------------------------------------------------
@@ -60,7 +81,7 @@ with st.sidebar:
     if not cle:
         cle = st.text_input("Clé API Anthropic", type="password",
                             help="Commence par sk-ant-. Elle n'est pas enregistrée.")
-    modele = st.selectbox("Modèle", ["claude-sonnet-5-6", "claude-haiku-5-5", "claude-opus-5-6"],
+    modele = st.selectbox("Modèle", ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"],
                           help="Haiku : moins cher. Sonnet : meilleur équilibre. Opus : le plus puissant.")
 
     st.header("💡 Exemples")
@@ -105,9 +126,8 @@ def afficher_etapes(etapes, numero_message):
 # ---------------------------------------------------------------------------
 st.title("📊 Agent analyste commercial")
 st.markdown(
-    "Posez une question en français sur les ventes de **NovaPro Solutions** "
-    "(entreprise B2B fictive, données 2024-2025). L'agent écrit le SQL, l'exécute, "
-    "trace un graphique si besoin et vous livre son analyse."
+    f"Posez une question en français sur {JEU['description']}. L'agent écrit le SQL, "
+    "l'exécute, trace un graphique si besoin et vous livre son analyse."
 )
 
 for numero, message in enumerate(st.session_state.affichage):
@@ -115,7 +135,7 @@ for numero, message in enumerate(st.session_state.affichage):
         st.markdown(message["texte"])
         afficher_etapes(message.get("etapes", []), numero)
 
-question = st.chat_input("Ex. : Quel est notre meilleur trimestre ?") or question_exemple
+question = st.chat_input("Posez votre question…") or question_exemple
 
 if question:
     if not cle:
